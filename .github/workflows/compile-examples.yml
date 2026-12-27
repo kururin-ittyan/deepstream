@@ -1,0 +1,40 @@
+name: Compile examples
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-examples:
+    name: ${{ matrix.example }} (${{ matrix.fqbn }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fqbn: arduino:avr:nano
+            core: arduino:avr
+            core_label: avr
+            additional_url: ""
+            example: examples/DeepDoNano
+    steps:
+      - uses: actions/checkout@v7
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v6
+        with:
+          path: ~/.arduino15/packages
+          key: arduino-${{ runner.os }}-${{ matrix.core_label }}
+      - name: Install board core
+        run: |
+          arduino-cli core update-index ${{ matrix.additional_url && format('--additional-urls {0}', matrix.additional_url) || '' }}
+          if [ -n "${{ matrix.additional_url }}" ]; then
+            arduino-cli core install "${{ matrix.core }}" --additional-urls "${{ matrix.additional_url }}"
+          else
+            arduino-cli core install "${{ matrix.core }}"
+          fi
+      - name: Compile example
+        run: |
+          arduino-cli compile --fqbn "${{ matrix.fqbn }}" --warnings all --library "$GITHUB_WORKSPACE" "${{ matrix.example }}"
